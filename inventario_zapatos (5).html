@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inventario — Tienda de Zapatos</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f0; color: #1a1a1a; font-size: 15px; }
+.header { background: #fff; border-bottom: 1px solid #e0e0d8; padding: 14px 24px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 100; }
+.header h1 { font-size: 18px; font-weight: 600; }
+.header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.online-dot { width: 8px; height: 8px; border-radius: 50%; background: #ccc; display: inline-block; }
+.online-dot.verde { background: #4caf50; }
+.online-label { font-size: 12px; color: #888; }
+.save-indicator { font-size: 11px; color: #27652a; background: #e8f5e9; padding: 3px 10px; border-radius: 20px; font-weight: 500; }
+
+/* Setup overlay */
+.setup-overlay { position: fixed; inset: 0; background: #f5f5f0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.setup-box { background: #fff; border-radius: 16px; border: 1px solid #e0e0d8; padding: 32px; max-width: 540px; width: 100%; }
+.setup-box h2 { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+.setup-box p { font-size: 14px; color: #666; margin-bottom: 20px; line-height: 1.6; }
+.setup-step { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+.step-num { width: 26px; height: 26px; border-radius: 50%; background: #1a1a1a; color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; }
+.step-txt { font-size: 13px; color: #444; line-height: 1.6; }
+.step-txt a { color: #1a4f8a; }
+.step-txt code { background: #f5f5f0; padding: 1px 5px; border-radius: 4px; font-size: 12px; font-family: monospace; }
+.setup-input-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.setup-input-group label { font-size: 12px; color: #666; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.setup-input-group input { padding: 10px 12px; font-size: 13px; border: 1px solid #ddd; border-radius: 8px; font-family: monospace; outline: none; }
+.setup-input-group input:focus { border-color: #1a1a1a; }
+.setup-error { color: #c0392b; font-size: 13px; margin-top: 8px; display: none; }
+
+.container { max-width: 980px; margin: 0 auto; padding: 24px 16px; }
+.tabs { display: flex; gap: 4px; margin-bottom: 20px; background: #fff; border: 1px solid #e0e0d8; border-radius: 10px; padding: 5px; flex-wrap: wrap; }
+.tab { padding: 8px 14px; font-size: 13px; background: none; border: none; border-radius: 7px; cursor: pointer; color: #666; font-family: inherit; transition: all 0.15s; font-weight: 500; }
+.tab:hover { background: #f5f5f0; color: #1a1a1a; }
+.tab.active { background: #1a1a1a; color: #fff; }
+.section { display: none; }
+.section.active { display: block; }
+.card { background: #fff; border: 1px solid #e0e0d8; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+.card-title { font-size: 15px; font-weight: 600; margin-bottom: 16px; color: #1a1a1a; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group.full { grid-column: span 2; }
+.form-group.full3 { grid-column: span 3; }
+.form-group label { font-size: 12px; color: #666; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+.form-group input, .form-group select, .form-group textarea { padding: 9px 12px; font-size: 14px; border: 1px solid #ddd; border-radius: 8px; background: #fff; color: #1a1a1a; font-family: inherit; transition: border 0.15s; outline: none; }
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: #1a1a1a; }
+.btn { padding: 9px 18px; font-size: 14px; border-radius: 8px; cursor: pointer; font-family: inherit; border: 1px solid #ddd; background: #fff; color: #1a1a1a; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.btn:hover { background: #f5f5f0; }
+.btn.primary { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+.btn.primary:hover { background: #333; }
+.btn.danger { color: #c0392b; border-color: #e8c5c2; }
+.btn.danger:hover { background: #fdf2f2; }
+.btn.success { color: #27652a; border-color: #b5d4b7; }
+.btn.success:hover { background: #f0f9f0; }
+.btn.blue { color: #1a4f8a; border-color: #b5cef4; }
+.btn.blue:hover { background: #edf3fd; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.view-toggle { display: flex; gap: 6px; margin-left: auto; }
+.view-btn { padding: 6px 10px; font-size: 13px; border: 1px solid #ddd; border-radius: 7px; background: #fff; cursor: pointer; color: #666; }
+.view-btn.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.prod-card { background: #fff; border: 1px solid #e0e0d8; border-radius: 12px; overflow: hidden; cursor: pointer; transition: box-shadow 0.15s; }
+.prod-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+.prod-card-img { width: 100%; height: 145px; background: #f5f5f0; display: flex; align-items: center; justify-content: center; font-size: 40px; overflow: hidden; }
+.prod-card-img img { width: 100%; height: 100%; object-fit: cover; }
+.prod-card-body { padding: 12px 14px; }
+.prod-card-name { font-weight: 600; font-size: 14px; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prod-card-sub { font-size: 12px; color: #888; margin-bottom: 8px; }
+.prod-card-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+.img-upload-box { border: 2px dashed #ddd; border-radius: 10px; padding: 16px; cursor: pointer; transition: all 0.15s; background: #fafaf8; display: flex; align-items: center; gap: 14px; }
+.img-upload-box:hover { border-color: #999; background: #f0f0e8; }
+.img-preview { width: 80px; height: 80px; border-radius: 8px; object-fit: cover; border: 1px solid #e0e0d8; display: none; }
+.img-placeholder { width: 80px; height: 80px; border-radius: 8px; background: #eee; display: flex; align-items: center; justify-content: center; font-size: 28px; flex-shrink: 0; }
+.img-upload-text p { font-size: 14px; color: #555; margin: 0 0 4px; }
+.img-upload-text small { font-size: 12px; color: #aaa; }
+.modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 500; align-items: center; justify-content: center; padding: 16px; }
+.modal-bg.open { display: flex; }
+.modal { background: #fff; border-radius: 16px; padding: 24px; max-width: 500px; width: 100%; max-height: 90vh; overflow-y: auto; }
+.modal-title { font-size: 16px; font-weight: 600; }
+.modal-img { width: 100%; max-height: 260px; object-fit: contain; border-radius: 10px; border: 1px solid #e0e0d8; background: #f8f8f5; }
+.modal-info { margin-top: 14px; font-size: 14px; }
+.modal-info-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #f0f0e8; }
+.modal-info-row:last-child { border-bottom: none; }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.metric { background: #fff; border: 1px solid #e0e0d8; border-radius: 10px; padding: 16px; text-align: center; }
+.metric-label { font-size: 11px; color: #888; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 500; }
+.metric-value { font-size: 22px; font-weight: 600; color: #1a1a1a; }
+.metric-value.green { color: #27652a; }
+.metric-value.amber { color: #8a5c0a; }
+.metric-value.red { color: #c0392b; }
+.metric-value.blue { color: #1a4f8a; }
+.search-row { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+.search-row input, .search-row select { padding: 9px 12px; font-size: 14px; border: 1px solid #ddd; border-radius: 8px; background: #fff; color: #1a1a1a; font-family: inherit; outline: none; }
+.search-row input { flex: 1; min-width: 160px; }
+.table-wrap { background: #fff; border: 1px solid #e0e0d8; border-radius: 12px; overflow: hidden; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; padding: 11px 14px; color: #888; border-bottom: 1px solid #e0e0d8; font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; background: #fafaf8; }
+td { padding: 11px 14px; border-bottom: 1px solid #f0f0e8; color: #1a1a1a; vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #fafaf8; }
+.thumb { width: 44px; height: 44px; border-radius: 8px; border: 1px solid #e0e0d8; background: #f5f5f0; display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer; overflow: hidden; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.badge { display: inline-block; padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+.badge.green { background: #e8f5e9; color: #27652a; }
+.badge.amber { background: #fff8e1; color: #8a5c0a; }
+.badge.red { background: #fdf2f2; color: #c0392b; }
+.badge.blue { background: #e8f0fd; color: #1a4f8a; }
+.badge.gray { background: #f0f0e8; color: #555; }
+.badge.purple { background: #f0eafd; color: #5c3a9e; }
+.empty-state { text-align: center; padding: 36px 20px; color: #aaa; }
+.empty-state .ico-big { font-size: 38px; display: block; margin-bottom: 10px; }
+.empty-state p { font-size: 14px; }
+.preview-card { background: #f8f8f5; border: 1px solid #e0e0d8; border-radius: 10px; margin-top: 16px; overflow: hidden; }
+.preview-card-inner { max-height: 230px; overflow-y: auto; }
+.preview-info { padding: 10px 14px; font-size: 13px; color: #555; border-top: 1px solid #e0e0d8; }
+.drop-zone { border: 2px dashed #ccc; border-radius: 10px; padding: 32px 20px; text-align: center; cursor: pointer; transition: all 0.15s; background: #fafaf8; }
+.drop-zone:hover, .drop-zone.over { background: #f0f0e8; border-color: #999; }
+.drop-zone .ico-big { font-size: 34px; display: block; margin-bottom: 8px; color: #aaa; }
+.drop-zone p { font-size: 14px; color: #555; margin: 0; }
+.drop-zone small { font-size: 12px; color: #aaa; }
+.calc-box { background: #f8f8f5; border: 1px solid #e0e0d8; border-radius: 10px; padding: 14px; margin-top: 14px; }
+.calc-row { display: flex; justify-content: space-between; padding: 7px 0; font-size: 14px; border-bottom: 1px solid #ebebeb; }
+.calc-row:last-child { border-bottom: none; font-weight: 600; }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1a1a1a; color: #fff; padding: 11px 22px; border-radius: 10px; font-size: 13px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 9999; white-space: nowrap; box-shadow: 0 4px 16px rgba(0,0,0,0.18); }
+.toast.show { opacity: 1; }
+/* Cuadre */
+.inv-card { background: #fff; border: 1px solid #e0e0d8; border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+.inv-card-header { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; user-select: none; }
+.inv-card-header:hover { background: #fafaf8; }
+.inv-avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; flex-shrink: 0; }
+.inv-name { font-weight: 600; font-size: 15px; }
+.inv-sub { font-size: 12px; color: #888; margin-top: 2px; }
+.inv-badges { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+.inv-chevron { font-size: 12px; color: #aaa; margin-left: 6px; transition: transform 0.2s; }
+.inv-chevron.open { transform: rotate(180deg); }
+.inv-body { display: none; border-top: 1px solid #f0f0e8; }
+.inv-body.open { display: block; }
+.inv-section { padding: 14px 16px; border-bottom: 1px solid #f5f5f0; }
+.inv-section:last-child { border-bottom: none; }
+.inv-section-title { font-size: 12px; color: #888; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
+.inv-movimiento { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f5f5f0; font-size: 13px; }
+.inv-movimiento:last-child { border-bottom: none; }
+.inv-movimiento .desc { flex: 1; }
+.inv-movimiento .monto { font-weight: 600; }
+.inv-movimiento .monto.neg { color: #c0392b; }
+.inv-movimiento .monto.pos { color: #27652a; }
+.inv-resumen { background: #f8f8f5; border-radius: 8px; padding: 12px 14px; margin-top: 10px; }
+.inv-resumen-row { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; border-bottom: 1px solid #ebebeb; }
+.inv-resumen-row:last-child { border-bottom: none; font-weight: 700; font-size: 14px; }
+.tipo-compra { background: #fdf2f2; color: #c0392b; }
+.tipo-pauta { background: #f0eafd; color: #5c3a9e; }
+.tipo-envio { background: #e8f0fd; color: #1a4f8a; }
+.tipo-gasto { background: #fff8e1; color: #8a5c0a; }
+.tipo-venta { background: #e8f5e9; color: #27652a; }
+/* Fiados */
+.fiado-card { background: #fff; border: 1px solid #e0e0d8; border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+.fiado-header { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; user-select: none; }
+.fiado-header:hover { background: #fafaf8; }
+.fiado-avatar { width: 42px; height: 42px; border-radius: 50%; background: #fff8e1; color: #8a5c0a; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; flex-shrink: 0; }
+.fiado-name { font-weight: 600; font-size: 15px; }
+.fiado-sub { font-size: 12px; color: #888; margin-top: 2px; }
+.fiado-badges { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+.fiado-chevron { font-size: 12px; color: #aaa; margin-left: 6px; transition: transform 0.2s; }
+.fiado-chevron.open { transform: rotate(180deg); }
+.fiado-body { display: none; border-top: 1px solid #f0f0e8; }
+.fiado-body.open { display: block; }
+.fiado-section { padding: 14px 16px; }
+.fiado-section-title { font-size: 12px; color: #888; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
+.fiado-progress-bar { height: 8px; background: #f0f0e8; border-radius: 4px; overflow: hidden; margin: 8px 0 4px; }
+.fiado-progress-fill { height: 100%; border-radius: 4px; transition: width 0.4s; }
+.fiado-progress-info { display: flex; justify-content: space-between; font-size: 12px; color: #888; }
+.fiado-pagos { margin-top: 10px; border-top: 1px solid #ebebeb; padding-top: 10px; }
+.fiado-pago-row { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 5px 0; border-bottom: 1px solid #f5f5f0; }
+.fiado-pago-row:last-child { border-bottom: none; }
+.fiado-pago-monto { font-weight: 600; color: #27652a; margin-left: auto; }
+.fiado-add-pago { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+.fiado-add-pago input { flex: 1; min-width: 100px; padding: 7px 10px; font-size: 13px; border: 1px solid #ddd; border-radius: 7px; font-family: inherit; outline: none; }
+.fiado-add-pago input:focus { border-color: #1a1a1a; }
+.fiado-resumen { background: #f8f8f5; border-radius: 8px; padding: 12px 14px; margin-top: 12px; }
+.fiado-resumen-row { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; border-bottom: 1px solid #ebebeb; }
+.fiado-resumen-row:last-child { border-bottom: none; font-weight: 700; font-size: 14px; }
+.saldo-ok { border-color: #b5d4b7 !important; }
+.saldo-deuda { border-color: #f0d580 !important; }
+.saldo-vencido { border-color: #f0c0c0 !important; }
+@media (max-width: 600px) {
+  .form-grid, .form-grid-3 { grid-template-columns: 1fr; }
+  .form-group.full, .form-group.full3 { grid-column: span 1; }
+  .header h1 { font-size: 15px; }
+  .metrics { grid-template-columns: 1fr 1fr; }
+  .cards-grid { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== SETUP OVERLAY ===== -->
+<div class="setup-overlay" id="setupOverlay">
+  <div class="setup-box">
+    <h2>⚙️ Configurar base de datos</h2>
+    <p>Para que todos vean los datos en tiempo real necesitas conectar un proyecto Firebase gratuito. Solo se hace una vez.</p>
+    <div class="setup-step"><div class="step-num">1</div><div class="step-txt">Ve a <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> e inicia sesión con tu cuenta Google.</div></div>
+    <div class="setup-step"><div class="step-num">2</div><div class="step-txt">Crea un proyecto nuevo (cualquier nombre, ej: <code>tienda-zapatos</code>). Desactiva Google Analytics si te lo pide.</div></div>
+    <div class="setup-step"><div class="step-num">3</div><div class="step-txt">En el menú izquierdo ve a <strong>Firestore Database</strong> → <strong>Crear base de datos</strong> → elige <strong>Modo de prueba</strong> → selecciona cualquier región → <strong>Listo</strong>.</div></div>
+    <div class="setup-step"><div class="step-num">4</div><div class="step-txt">Ve a <strong>Configuración del proyecto</strong> (ícono ⚙️ arriba a la izquierda) → pestaña <strong>General</strong> → sección "Tus apps" → haz clic en el ícono <strong>&lt;/&gt;</strong> (Web) → registra la app → copia el objeto <code>firebaseConfig</code>.</div></div>
+    <div class="setup-step"><div class="step-num">5</div><div class="step-txt">Pega cada valor del <code>firebaseConfig</code> en los campos de abajo:</div></div>
+    <div class="setup-input-group"><label>apiKey</label><input type="text" id="cfg_apiKey" placeholder="AIzaSy..." /></div>
+    <div class="setup-input-group"><label>authDomain</label><input type="text" id="cfg_authDomain" placeholder="tu-proyecto.firebaseapp.com" /></div>
+    <div class="setup-input-group"><label>projectId</label><input type="text" id="cfg_projectId" placeholder="tu-proyecto" /></div>
+    <div id="setupError" class="setup-error">⚠ Completa los tres campos requeridos.</div>
+    <div class="btn-row" style="margin-top:0;">
+      <button class="btn primary" onclick="guardarConfig()">✓ Conectar y abrir la app</button>
+    </div>
+    <p style="font-size:12px;color:#aaa;margin-top:16px;">Los demás campos de firebaseConfig (storageBucket, messagingSenderId, appId) no son necesarios para esta app.</p>
+  </div>
+</div>
+
+<!-- ===== APP ===== -->
+<div class="header">
+  <span style="font-size:22px;">👟</span>
+  <h1>Inventario de Zapatos</h1>
+  <div class="header-right">
+    <span class="save-indicator" id="saveInd" style="display:none;">⬆ Guardando…</span>
+    <span class="online-dot" id="onlineDot"></span>
+    <span class="online-label" id="onlineLabel">Conectando…</span>
+  </div>
+</div>
+
+<div class="container">
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('inventario')">📦 Inventario</button>
+    <button class="tab" onclick="switchTab('agregar')">➕ Agregar</button>
+    <button class="tab" onclick="switchTab('importar')">📂 Importar</button>
+    <button class="tab" onclick="switchTab('ventas')">🧾 Ventas</button>
+    <button class="tab" onclick="switchTab('cuadre')">💰 Cuadre</button>
+    <button class="tab" onclick="switchTab('fiado')">🤝 Fiados</button>
+    <button class="tab" onclick="switchTab('resumen')">📊 Resumen</button>
+  </div>
+
+  <!-- INVENTARIO -->
+  <div id="tab-inventario" class="section active">
+    <div class="search-row">
+      <input type="text" id="buscar" placeholder="🔍  Buscar por modelo..." oninput="renderInventario()" />
+      <select id="filtroTalla" onchange="renderInventario()" style="width:140px;"><option value="">Todas las tallas</option></select>
+      <div class="view-toggle">
+        <button class="view-btn active" id="btnVista-cards" onclick="setVista('cards')">⊞</button>
+        <button class="view-btn" id="btnVista-tabla" onclick="setVista('tabla')">☰</button>
+      </div>
+    </div>
+    <div id="vistaCards" class="cards-grid"></div>
+    <div id="vistaTabla" class="table-wrap" style="display:none;">
+      <table><thead><tr><th style="width:52px;">Foto</th><th>Modelo</th><th style="width:70px;">Talla</th><th style="width:95px;">Costo</th><th style="width:95px;">Precio</th><th style="width:90px;">Margen</th><th style="width:65px;">Stock</th><th style="width:100px;"></th></tr></thead><tbody id="tbodyInventario"></tbody></table>
+    </div>
+  </div>
+
+  <!-- AGREGAR -->
+  <div id="tab-agregar" class="section">
+    <div class="card">
+      <div class="card-title" id="formTitle">Nuevo producto</div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Foto del modelo</label>
+          <div class="img-upload-box" onclick="document.getElementById('inImagen').click()">
+            <div class="img-placeholder" id="imgPlaceholder">👟</div>
+            <img class="img-preview" id="imgPreview" src="" alt="preview" />
+            <div class="img-upload-text"><p>Haz clic para subir una foto</p><small>JPG, PNG, WEBP · máx. 2 MB</small></div>
+            <button class="btn danger" id="btnQuitarImg" style="display:none;margin-left:auto;padding:6px 10px;" onclick="quitarImagen(event)">✕</button>
+          </div>
+          <input type="file" id="inImagen" accept="image/*" style="display:none" onchange="cargarImagen(this)" />
+        </div>
+        <div class="form-group full"><label>Modelo / Nombre</label><input type="text" id="inModelo" placeholder="Ej: Air Max 90 Negro" /></div>
+        <div class="form-group"><label>Talla</label><input type="number" id="inTalla" placeholder="Ej: 42" min="20" max="55" step="0.5" /></div>
+        <div class="form-group"><label>Stock disponible</label><input type="number" id="inStock" placeholder="Ej: 10" min="0" /></div>
+        <div class="form-group"><label>Costo ($)</label><input type="number" id="inCosto" placeholder="0.00" step="0.01" min="0" /></div>
+        <div class="form-group"><label>Precio de venta ($)</label><input type="number" id="inPrecio" placeholder="0.00" step="0.01" min="0" /></div>
+      </div>
+      <div id="previewMargen" style="display:none;" class="calc-box">
+        <div class="calc-row"><span>Margen de ganancia</span><span id="prevMargen" style="color:#27652a;font-weight:600;"></span></div>
+        <div class="calc-row"><span>Utilidad por par</span><span id="prevUtilidad" style="font-weight:600;"></span></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" onclick="guardarProducto()">✓ <span id="btnGuardarTxt">Guardar producto</span></button>
+        <button class="btn" onclick="cancelarEdicion()">Cancelar</button>
+      </div>
+      <input type="hidden" id="editId" value="" />
+    </div>
+  </div>
+
+  <!-- IMPORTAR -->
+  <div id="tab-importar" class="section">
+    <div class="card">
+      <div class="card-title">📥 Plantilla CSV</div>
+      <p style="font-size:13px;color:#666;margin-bottom:14px;">Descarga la plantilla, llénala y vuelve a subirla.</p>
+      <button class="btn success" onclick="descargarPlantilla()">⬇ Descargar plantilla</button>
+    </div>
+    <div class="card">
+      <div class="card-title">📂 Importar CSV</div>
+      <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropFile(event)">
+        <span class="ico-big">📄</span><p>Haz clic o arrastra tu archivo CSV</p><small>.csv separado por comas</small>
+      </div>
+      <input type="file" id="fileInput" accept=".csv,.txt" style="display:none" onchange="leerArchivo(this.files[0])" />
+      <div id="previewImport" style="display:none;">
+        <div class="preview-card"><div class="preview-card-inner"><table><thead><tr><th>Modelo</th><th>Talla</th><th>Stock</th><th>Costo</th><th>Precio</th><th>Estado</th></tr></thead><tbody id="tbodyPreview"></tbody></table></div><div class="preview-info" id="importMsg"></div></div>
+        <div class="btn-row"><button class="btn primary" id="btnImportar" onclick="importarDatos()">✓ Confirmar</button><button class="btn" onclick="cancelarImport()">Cancelar</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">⬆ Exportar</div>
+      <div class="btn-row">
+        <button class="btn success" onclick="exportarCSV('inventario')">⬇ Inventario</button>
+        <button class="btn success" onclick="exportarCSV('ventas')">⬇ Ventas</button>
+        <button class="btn success" onclick="exportarCSV('cuadre')">⬇ Cuadre</button>
+        <button class="btn success" onclick="exportarCSV('fiados')">⬇ Fiados</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">⚙️ Configuración Firebase</div>
+      <p style="font-size:13px;color:#666;margin-bottom:12px;">Proyecto conectado: <strong id="proyectoConectado">—</strong></p>
+      <button class="btn danger" onclick="resetConfig()">Cambiar configuración Firebase</button>
+    </div>
+  </div>
+
+  <!-- VENTAS -->
+  <div id="tab-ventas" class="section">
+    <div class="card">
+      <div class="card-title">Registrar venta</div>
+      <div class="form-grid">
+        <div class="form-group full"><label>Producto</label><select id="selProducto" onchange="autoFillPrecio()"><option value="">— Selecciona —</option></select></div>
+        <div class="form-group"><label>Cantidad</label><input type="number" id="inCantidad" value="1" min="1" oninput="calcularVenta()" /></div>
+        <div class="form-group"><label>Precio de venta ($)</label><input type="number" id="inPrecioVenta" placeholder="0.00" step="0.01" oninput="calcularVenta()" /></div>
+      </div>
+      <div id="resultVenta" class="calc-box" style="display:none;">
+        <div class="calc-row"><span>Costo total</span><span id="rCosto"></span></div>
+        <div class="calc-row"><span>Ingreso total</span><span id="rIngreso"></span></div>
+        <div class="calc-row"><span>Utilidad</span><span id="rUtilidad" style="color:#27652a;"></span></div>
+        <div class="calc-row"><span>Margen de ganancia</span><span id="rMargen" style="color:#27652a;"></span></div>
+      </div>
+      <button class="btn primary" onclick="registrarVenta()" style="margin-top:16px;">🧾 Registrar venta</button>
+    </div>
+    <div class="card"><div class="card-title">Historial de ventas</div><div id="historialVentas"></div></div>
+  </div>
+
+  <!-- CUADRE -->
+  <div id="tab-cuadre" class="section">
+    <div class="metrics" id="metricsCuadre"></div>
+    <div class="card">
+      <div class="card-title">➕ Registrar inversor</div>
+      <div class="form-grid">
+        <div class="form-group full"><label>Nombre del inversor</label><input type="text" id="invNombre" placeholder="Ej: María García" /></div>
+        <div class="form-group"><label>Notas (opcional)</label><input type="text" id="invNotas" placeholder="Ej: Socia, familiar…" /></div>
+        <div class="form-group"><label>Color</label>
+          <select id="invColor"><option value="blue">🔵 Azul</option><option value="green">🟢 Verde</option><option value="amber">🟡 Amarillo</option><option value="purple">🟣 Morado</option><option value="red">🔴 Rojo</option><option value="gray">⚫ Gris</option></select>
+        </div>
+      </div>
+      <div class="btn-row"><button class="btn primary" onclick="agregarInversor()">✓ Registrar inversor</button></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📝 Registrar movimiento</div>
+      <div class="form-grid-3">
+        <div class="form-group"><label>Inversor</label><select id="movInversor"><option value="">— Selecciona —</option></select></div>
+        <div class="form-group"><label>Tipo</label>
+          <select id="movTipo"><option value="compra">🛍 Compra de zapatos</option><option value="pauta">📣 Pauta (Meta/Ads)</option><option value="envio">📦 Envío / Flete</option><option value="gasto">💸 Gasto hormiga</option><option value="venta">💵 Venta realizada</option></select>
+        </div>
+        <div class="form-group"><label>Fecha</label><input type="date" id="movFecha" /></div>
+        <div class="form-group"><label>Descripción</label><input type="text" id="movDesc" placeholder="Ej: Compra 10 pares Nike" /></div>
+        <div class="form-group"><label>Monto ($)</label><input type="number" id="movMonto" placeholder="0.00" step="0.01" min="0" /></div>
+        <div class="form-group"><label>Monto a pagarle ($)</label><input type="number" id="movRetorno" placeholder="0.00" step="0.01" min="0" /></div>
+      </div>
+      <div class="btn-row"><button class="btn primary" onclick="agregarMovimiento()">✓ Guardar movimiento</button></div>
+    </div>
+    <div id="listaInversores"></div>
+  </div>
+
+  <!-- FIADOS -->
+  <div id="tab-fiado" class="section">
+    <div class="metrics" id="metricsFiado"></div>
+    <div class="card">
+      <div class="card-title">🤝 Registrar venta fiada</div>
+      <div class="form-grid-3">
+        <div class="form-group"><label>Cliente</label><input type="text" id="fiadoNombre" placeholder="Ej: Juan Pérez" list="fiadoClientesList" /><datalist id="fiadoClientesList"></datalist></div>
+        <div class="form-group"><label>Teléfono (opcional)</label><input type="text" id="fiadoTel" placeholder="Ej: 04141234567" /></div>
+        <div class="form-group"><label>Fecha de la venta</label><input type="date" id="fiadoFechaVenta" /></div>
+        <div class="form-group full3"><label>Producto / Descripción</label><input type="text" id="fiadoDesc" placeholder="Ej: Air Max 90 Negro talla 42" /></div>
+        <div class="form-group"><label>Monto total ($)</label><input type="number" id="fiadoTotal" placeholder="0.00" step="0.01" min="0" oninput="calcFiadoResto()" /></div>
+        <div class="form-group"><label>Abono inicial ($)</label><input type="number" id="fiadoAbono" placeholder="0.00" step="0.01" min="0" oninput="calcFiadoResto()" /></div>
+        <div class="form-group"><label>Fecha límite</label><input type="date" id="fiadoFechaLimite" /></div>
+      </div>
+      <div id="fiadoRestoPreview" style="display:none;" class="calc-box">
+        <div class="calc-row"><span>Total</span><span id="fiadoTotalPrev"></span></div>
+        <div class="calc-row"><span>Abono inicial</span><span id="fiadoAbonoPrev" style="color:#27652a;"></span></div>
+        <div class="calc-row"><span>Saldo pendiente</span><span id="fiadoRestoPrev" style="color:#c0392b;font-weight:700;"></span></div>
+      </div>
+      <div class="btn-row"><button class="btn primary" onclick="agregarFiado()">✓ Registrar venta fiada</button></div>
+    </div>
+    <div class="search-row">
+      <input type="text" id="buscarFiado" placeholder="🔍 Buscar cliente..." oninput="renderFiados()" />
+      <select id="filtroFiado" onchange="renderFiados()" style="width:160px;">
+        <option value="todos">Todos</option>
+        <option value="pendiente">Con saldo pendiente</option>
+        <option value="pagado">Pagados completo</option>
+        <option value="vencido">Vencidos</option>
+      </select>
+    </div>
+    <div id="listaFiados"></div>
+  </div>
+
+  <!-- RESUMEN -->
+  <div id="tab-resumen" class="section">
+    <div class="metrics" id="metricsResumen"></div>
+    <div class="card"><div class="card-title">🏆 Productos más rentables</div><div id="rankingProductos"></div></div>
+    <div class="card"><div class="card-title">⚠ Stock bajo (menos de 3 pares)</div><div id="stockBajo"></div></div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-bg" id="modalBg" onclick="cerrarModal(event)">
+  <div class="modal" id="modalBox">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <div class="modal-title" id="modalTitle"></div>
+      <button class="btn" style="padding:5px 10px;" onclick="document.getElementById('modalBg').classList.remove('open')">✕</button>
+    </div>
+    <img id="modalImg" class="modal-img" src="" alt="" />
+    <div class="modal-info" id="modalInfo"></div>
+    <div class="btn-row" style="margin-top:14px;"><button class="btn primary" onclick="editarDesdeModal()">✏️ Editar producto</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<!-- Firebase SDK -->
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch, serverTimestamp }
+  from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+// ── Config ────────────────────────────────────────────────────
+function getConfig() {
+  try { return JSON.parse(localStorage.getItem('fb_config') || 'null'); } catch(e){ return null; }
+}
+function guardarConfig() {
+  const apiKey     = document.getElementById('cfg_apiKey').value.trim();
+  const authDomain = document.getElementById('cfg_authDomain').value.trim();
+  const projectId  = document.getElementById('cfg_projectId').value.trim();
+  const err = document.getElementById('setupError');
+  if (!apiKey || !authDomain || !projectId) { err.style.display='block'; return; }
+  err.style.display='none';
+  localStorage.setItem('fb_config', JSON.stringify({ apiKey, authDomain, projectId }));
+  location.reload();
+}
+window.guardarConfig = guardarConfig;
+window.resetConfig = () => { localStorage.removeItem('fb_config'); location.reload(); };
+
+const cfg = getConfig();
+if (!cfg) {
+  document.getElementById('setupOverlay').style.display = 'flex';
+} else {
+  document.getElementById('setupOverlay').style.display = 'none';
+  document.getElementById('proyectoConectado').textContent = cfg.projectId;
+  initApp(cfg);
+}
+
+// ── App principal ─────────────────────────────────────────────
+function initApp(cfg) {
+  const app = initializeApp(cfg);
+  const db  = getFirestore(app);
+
+  // Estado en memoria
+  let inventario = [], ventas = [], inversores = [], movimientos = [], fiados = [];
+  let vistaActual = 'cards', imagenActual = null, modalProductoId = null;
+
+  // Indicador online
+  function setOnline(ok) {
+    document.getElementById('onlineDot').className = 'online-dot' + (ok ? ' verde' : '');
+    document.getElementById('onlineLabel').textContent = ok ? 'En línea · tiempo real' : 'Sin conexión';
+  }
+
+  // ── Persistencia Firebase ────────────────────────────────────
+  function mostrarGuardando() {
+    const el = document.getElementById('saveInd');
+    el.style.display = 'inline';
+    clearTimeout(mostrarGuardando._t);
+    mostrarGuardando._t = setTimeout(() => el.style.display = 'none', 1800);
+  }
+
+  async function fbSet(col, id, data) {
+    mostrarGuardando();
+    const d = { ...data }; delete d.id;
+    await setDoc(doc(db, col, String(id)), d);
+  }
+  async function fbDel(col, id) {
+    mostrarGuardando();
+    await deleteDoc(doc(db, col, String(id)));
+  }
+
+  // ── Escuchas en tiempo real ──────────────────────────────────
+  function escuchar(col, setter, onUpdate) {
+    onSnapshot(collection(db, col), snap => {
+      setter(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      onUpdate();
+      setOnline(true);
+    }, () => setOnline(false));
+  }
+
+  escuchar('inventario',  d => { inventario  = d; actualizarFiltroTalla(); }, () => renderInventario());
+  escuchar('ventas',      d => { ventas      = d; }, () => { if(tabActivo()==='ventas') renderVentas(); });
+  escuchar('inversores',  d => { inversores  = d; actualizarSelectInversor(); }, () => { if(tabActivo()==='cuadre') renderCuadre(); });
+  escuchar('movimientos', d => { movimientos = d; }, () => { if(tabActivo()==='cuadre') renderCuadre(); });
+  escuchar('fiados',      d => { fiados      = d; actualizarDatalistClientes(); }, () => { if(tabActivo()==='fiado') renderFiados(); });
+
+  function tabActivo() {
+    const t = document.querySelector('.tab.active');
+    if (!t) return '';
+    const names = ['inventario','agregar','importar','ventas','cuadre','fiado','resumen'];
+    const idx = [...document.querySelectorAll('.tab')].indexOf(t);
+    return names[idx] ?? '';
+  }
+
+  function actualizarHeader() {
+    document.getElementById('headerSub').textContent =
+      inventario.length + ' producto' + (inventario.length !== 1 ? 's' : '');
+  }
+
+  // ── Toast ────────────────────────────────────────────────────
+  function toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  // ── Tabs ─────────────────────────────────────────────────────
+  window.switchTab = function(name) {
+    const names = ['inventario','agregar','importar','ventas','cuadre','fiado','resumen'];
+    document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', names[i] === name));
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    if (name === 'inventario') renderInventario();
+    if (name === 'ventas')     renderVentas();
+    if (name === 'cuadre')     renderCuadre();
+    if (name === 'fiado')      renderFiados();
+    if (name === 'resumen')    renderResumen();
+  };
+
+  // ── Helpers ──────────────────────────────────────────────────
+  const fmt  = n  => '$' + parseFloat(n).toFixed(2);
+  const pct  = (c,p) => ((p-c)/p*100).toFixed(1);
+  const util = (c,p) => (p-c).toFixed(2);
+  const uid  = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+  function badgeMargen(m) {
+    const v = parseFloat(m);
+    return `<span class="badge ${v>=40?'green':v>=20?'amber':'red'}">${m}%</span>`;
+  }
+  function thumbHTML(img, pid) {
+    return img
+      ? `<div class="thumb" onclick="verDetalle('${pid}')"><img src="${img}" alt=""/></div>`
+      : `<div class="thumb" onclick="verDetalle('${pid}')">👟</div>`;
+  }
+  function colorAvatar(color) {
+    const map = { blue:'#dbeafe:#1a4f8a', green:'#dcfce7:#27652a', amber:'#fef9c3:#8a5c0a', purple:'#ede9fe:#5c3a9e', red:'#fee2e2:#c0392b', gray:'#f3f4f6:#444' };
+    const [bg,fg] = (map[color]||map.blue).split(':');
+    return { bg, fg };
+  }
+  const tipoLabel = { compra:'Compra zapatos', pauta:'Pauta (Ads)', envio:'Envío/Flete', gasto:'Gasto hormiga', venta:'Venta' };
+  const tipoIco   = { compra:'🛍', pauta:'📣', envio:'📦', gasto:'💸', venta:'💵' };
+
+  // ── Vista inventario ──────────────────────────────────────────
+  window.setVista = function(v) {
+    vistaActual = v;
+    document.getElementById('btnVista-cards').classList.toggle('active', v==='cards');
+    document.getElementById('btnVista-tabla').classList.toggle('active', v==='tabla');
+    document.getElementById('vistaCards').style.display = v==='cards'?'grid':'none';
+    document.getElementById('vistaTabla').style.display = v==='tabla'?'block':'none';
+    renderInventario();
+  };
+  function renderInventario() {
+    actualizarHeader();
+    const buscar = document.getElementById('buscar').value.toLowerCase();
+    const filtro = document.getElementById('filtroTalla').value;
+    const lista  = inventario.filter(p => p.modelo?.toLowerCase().includes(buscar) && (filtro===''||p.talla==filtro));
+    if (vistaActual==='cards') renderCards(lista); else renderTabla(lista);
+  }
+  function renderCards(lista) {
+    const div = document.getElementById('vistaCards');
+    if (!lista.length) { div.innerHTML=`<div class="empty-state" style="grid-column:1/-1"><span class="ico-big">📦</span><p>No hay productos.</p></div>`; return; }
+    div.innerHTML = lista.map(p=>`
+      <div class="prod-card" onclick="verDetalle('${p.id}')">
+        <div class="prod-card-img">${p.imagen?`<img src="${p.imagen}" alt="${p.modelo}"/>`:'👟'}</div>
+        <div class="prod-card-body">
+          <div class="prod-card-name" title="${p.modelo}">${p.modelo}</div>
+          <div class="prod-card-sub">Talla ${p.talla} · Stock: ${p.stock}</div>
+          <div class="prod-card-row"><span style="font-weight:600;">${fmt(p.precio)}</span>${badgeMargen(pct(p.costo,p.precio))}</div>
+        </div>
+      </div>`).join('');
+  }
+  function renderTabla(lista) {
+    const tbody = document.getElementById('tbodyInventario');
+    if (!lista.length) { tbody.innerHTML=`<tr><td colspan="8"><div class="empty-state"><span class="ico-big">📦</span><p>No hay productos.</p></div></td></tr>`; return; }
+    tbody.innerHTML = lista.map(p=>`
+      <tr>
+        <td>${thumbHTML(p.imagen,p.id)}</td>
+        <td style="font-weight:500;">${p.modelo}</td>
+        <td>${p.talla}</td><td>${fmt(p.costo)}</td><td>${fmt(p.precio)}</td>
+        <td>${badgeMargen(pct(p.costo,p.precio))}</td><td>${p.stock}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn" style="padding:5px 9px;font-size:12px;" onclick="abrirEdicion('${p.id}');event.stopPropagation()">✏️</button>
+          <button class="btn danger" style="padding:5px 9px;font-size:12px;" onclick="eliminarProducto('${p.id}');event.stopPropagation()">🗑</button>
+        </td>
+      </tr>`).join('');
+  }
+
+  // ── Modal detalle ─────────────────────────────────────────────
+  window.verDetalle = function(id) {
+    const p = inventario.find(x=>x.id===id); if(!p) return;
+    modalProductoId = id;
+    document.getElementById('modalTitle').textContent = p.modelo;
+    const img = document.getElementById('modalImg');
+    if (p.imagen){ img.src=p.imagen; img.style.display='block'; } else img.style.display='none';
+    document.getElementById('modalInfo').innerHTML = `
+      <div class="modal-info-row"><span style="color:#888;">Talla</span><span>${p.talla}</span></div>
+      <div class="modal-info-row"><span style="color:#888;">Stock</span><span>${p.stock} pares</span></div>
+      <div class="modal-info-row"><span style="color:#888;">Costo</span><span>${fmt(p.costo)}</span></div>
+      <div class="modal-info-row"><span style="color:#888;">Precio venta</span><span>${fmt(p.precio)}</span></div>
+      <div class="modal-info-row"><span style="color:#888;">Utilidad / par</span><span style="color:#27652a;font-weight:600;">${fmt(util(p.costo,p.precio))}</span></div>
+      <div class="modal-info-row"><span style="color:#888;">Margen</span><span>${badgeMargen(pct(p.costo,p.precio))}</span></div>`;
+    document.getElementById('modalBg').classList.add('open');
+  };
+  window.cerrarModal = e => { if(e.target===document.getElementById('modalBg')) document.getElementById('modalBg').classList.remove('open'); };
+  window.editarDesdeModal = () => { document.getElementById('modalBg').classList.remove('open'); abrirEdicion(modalProductoId); };
+
+  // ── Agregar / Editar producto ─────────────────────────────────
+  window.abrirEdicion = function(id) {
+    const p = inventario.find(x=>x.id===id); if(!p) return;
+    document.getElementById('editId').value=id;
+    document.getElementById('inModelo').value=p.modelo;
+    document.getElementById('inTalla').value=p.talla;
+    document.getElementById('inStock').value=p.stock;
+    document.getElementById('inCosto').value=p.costo;
+    document.getElementById('inPrecio').value=p.precio;
+    imagenActual = p.imagen||null;
+    mostrarImagenPreview(imagenActual);
+    document.getElementById('formTitle').textContent='Editar producto';
+    document.getElementById('btnGuardarTxt').textContent='Guardar cambios';
+    previewMargen(); window.switchTab('agregar');
+  };
+  window.cancelarEdicion = limpiarForm;
+  window.guardarProducto = async function() {
+    const modelo=document.getElementById('inModelo').value.trim();
+    const talla=parseFloat(document.getElementById('inTalla').value);
+    const stock=parseInt(document.getElementById('inStock').value)||0;
+    const costo=parseFloat(document.getElementById('inCosto').value);
+    const precio=parseFloat(document.getElementById('inPrecio').value);
+    if(!modelo||isNaN(talla)||isNaN(costo)||isNaN(precio)){toast('⚠ Completa todos los campos');return;}
+    if(precio<=costo){toast('⚠ El precio debe ser mayor al costo');return;}
+    const editId=document.getElementById('editId').value;
+    const id = editId || uid();
+    await fbSet('inventario', id, {modelo,talla,stock,costo,precio,imagen:imagenActual||null});
+    toast(editId ? '✓ Producto actualizado' : '✓ Producto guardado');
+    limpiarForm(); window.switchTab('inventario');
+  };
+  function limpiarForm(){
+    ['inModelo','inTalla','inStock','inCosto','inPrecio'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('editId').value='';
+    document.getElementById('formTitle').textContent='Nuevo producto';
+    document.getElementById('btnGuardarTxt').textContent='Guardar producto';
+    document.getElementById('previewMargen').style.display='none';
+    imagenActual=null; mostrarImagenPreview(null);
+  }
+  window.eliminarProducto = async function(id) {
+    const p=inventario.find(x=>x.id===id);
+    if(!confirm(`¿Eliminar "${p?.modelo}"?`))return;
+    await fbDel('inventario', id);
+    toast('Producto eliminado');
+  };
+  function actualizarFiltroTalla(){
+    const tallas=[...new Set(inventario.map(p=>p.talla))].sort((a,b)=>a-b);
+    const sel=document.getElementById('filtroTalla'); const val=sel.value;
+    sel.innerHTML='<option value="">Todas las tallas</option>'+tallas.map(t=>`<option value="${t}">${t}</option>`).join('');
+    sel.value=val;
+  }
+
+  // ── Imagen ────────────────────────────────────────────────────
+  window.cargarImagen = function(input){
+    const file=input.files[0]; if(!file) return;
+    if(file.size>2*1024*1024){toast('⚠ Imagen mayor a 2 MB');input.value='';return;}
+    const reader=new FileReader();
+    reader.onload=e=>{
+      const img=new Image();
+      img.onload=()=>{
+        const canvas=document.createElement('canvas'); const MAX=600;
+        let w=img.width,h=img.height;
+        if(w>MAX||h>MAX){ if(w>h){h=Math.round(h*MAX/w);w=MAX;}else{w=Math.round(w*MAX/h);h=MAX;} }
+        canvas.width=w;canvas.height=h;
+        canvas.getContext('2d').drawImage(img,0,0,w,h);
+        imagenActual=canvas.toDataURL('image/jpeg',0.82);
+        mostrarImagenPreview(imagenActual);
+      };
+      img.src=e.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+  function mostrarImagenPreview(src){
+    const ph=document.getElementById('imgPlaceholder'),prv=document.getElementById('imgPreview'),btn=document.getElementById('btnQuitarImg');
+    if(src){prv.src=src;prv.style.display='block';ph.style.display='none';btn.style.display='inline-flex';}
+    else{prv.src='';prv.style.display='none';ph.style.display='flex';btn.style.display='none';}
+  }
+  window.quitarImagen = e=>{e.stopPropagation();imagenActual=null;mostrarImagenPreview(null);document.getElementById('inImagen').value='';};
+
+  // ── Margen preview ─────────────────────────────────────────────
+  document.getElementById('inCosto').addEventListener('input',previewMargen);
+  document.getElementById('inPrecio').addEventListener('input',previewMargen);
+  function previewMargen(){
+    const c=parseFloat(document.getElementById('inCosto').value),p=parseFloat(document.getElementById('inPrecio').value);
+    const div=document.getElementById('previewMargen');
+    if(!isNaN(c)&&!isNaN(p)&&p>c){
+      document.getElementById('prevMargen').textContent=pct(c,p)+'%';
+      document.getElementById('prevUtilidad').textContent=fmt(util(c,p));
+      div.style.display='block';
+    } else div.style.display='none';
+  }
+
+  // ── Importar CSV ───────────────────────────────────────────────
+  function descargarPlantilla(){
+    const csv='modelo,talla,stock,costo,precio\nAir Max 90 Negro,42,5,800,1500\nConverse Chuck 70,40,3,600,1200\n';
+    descargarBlob(csv,'plantilla_inventario.csv'); toast('✓ Plantilla descargada');
+  }
+  window.descargarPlantilla = descargarPlantilla;
+  window.exportarCSV = function(tipo){
+    let rows, filename;
+    if(tipo==='inventario'){
+      if(!inventario.length){toast('Sin datos');return;}
+      rows=['modelo,talla,stock,costo,precio'];
+      inventario.forEach(p=>rows.push(`"${p.modelo}",${p.talla},${p.stock},${p.costo},${p.precio}`));
+      filename='inventario.csv';
+    } else if(tipo==='ventas'){
+      if(!ventas.length){toast('Sin ventas');return;}
+      rows=['fecha,modelo,talla,cantidad,costo,precio,utilidad,margen'];
+      ventas.forEach(v=>rows.push(`${v.fecha},"${v.modelo}",${v.talla},${v.cant},${v.costo},${v.precio},${v.utilidad},${v.margen}`));
+      filename='ventas.csv';
+    } else if(tipo==='cuadre'){
+      if(!movimientos.length){toast('Sin movimientos');return;}
+      rows=['fecha,inversor,tipo,descripcion,monto,retorno'];
+      movimientos.forEach(m=>{const inv=inversores.find(x=>x.id===m.inversoresId)||{nombre:'?'};rows.push(`${m.fecha},"${inv.nombre}","${tipoLabel[m.tipo]}","${m.desc}",${m.monto},${m.retorno}`);});
+      filename='cuadre.csv';
+    } else if(tipo==='fiados'){
+      if(!fiados.length){toast('Sin fiados');return;}
+      rows=['cliente,telefono,producto,fecha,total,pagado,pendiente'];
+      fiados.forEach(f=>{const pagado=f.pagos?.reduce((s,p)=>s+p.monto,0)||0;rows.push(`"${f.nombre}","${f.tel||''}","${f.desc}",${f.fechaVenta},${f.total},${pagado},${Math.max(0,f.total-pagado)}`);});
+      filename='fiados.csv';
+    }
+    descargarBlob(rows.join('\n'), filename); toast('✓ Exportado');
+  };
+  function descargarBlob(content,filename){
+    const blob=new Blob(['\ufeff'+content],{type:'text/csv;charset=utf-8;'});
+    const url=URL.createObjectURL(blob); const a=document.createElement('a');
+    a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);
+  }
+  window.dragOver  = e=>{e.preventDefault();document.getElementById('dropZone').classList.add('over');};
+  window.dragLeave = ()=>document.getElementById('dropZone').classList.remove('over');
+  window.dropFile  = e=>{e.preventDefault();window.dragLeave();const f=e.dataTransfer.files[0];if(f)leerArchivo(f);};
+  window.leerArchivo = file=>{
+    if(!file.name.match(/\.(csv|txt)$/i)){toast('Solo archivos .csv');return;}
+    Papa.parse(file,{header:true,skipEmptyLines:true,transformHeader:h=>h.trim().toLowerCase().replace(/\s+/g,'_'),
+      complete:r=>mostrarPreviewCSV(r.data),error:()=>toast('Error leyendo archivo')});
+  };
+  let csvPreviewRows=[];
+  function mostrarPreviewCSV(rows){
+    csvPreviewRows=[]; let ok=0,bad=0;
+    const html=rows.map(r=>{
+      const modelo=(r.modelo||r.nombre||'').toString().trim();
+      const talla=parseFloat(r.talla||0),stock=parseInt(r.stock||0)||0;
+      const costo=parseFloat(r.costo||0),precio=parseFloat(r.precio||0);
+      const valido=modelo&&!isNaN(talla)&&talla>0&&costo>0&&precio>costo;
+      if(valido){ok++;csvPreviewRows.push({modelo,talla,stock,costo,precio});}else bad++;
+      return `<tr><td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${modelo||'—'}</td><td>${isNaN(talla)?'—':talla}</td><td>${stock}</td><td>${costo?fmt(costo):'—'}</td><td>${precio?fmt(precio):'—'}</td><td>${valido?'<span class="badge green">OK</span>':'<span class="badge red">Error</span>'}</td></tr>`;
+    }).join('');
+    document.getElementById('tbodyPreview').innerHTML=html||'<tr><td colspan="6" style="text-align:center;color:#aaa;padding:20px;">Sin filas</td></tr>';
+    document.getElementById('importMsg').textContent=`${ok} listos${bad?`, ${bad} con errores`:'.'}.`;
+    document.getElementById('btnImportar').disabled=ok===0;
+    document.getElementById('previewImport').style.display='block';
+  }
+  window.importarDatos = async function(){
+    if(!csvPreviewRows.length)return;
+    const batch=writeBatch(db);
+    csvPreviewRows.forEach(p=>{
+      const existe=inventario.find(x=>x.modelo?.toLowerCase()===p.modelo.toLowerCase()&&x.talla==p.talla);
+      const id=existe?existe.id:uid();
+      batch.set(doc(db,'inventario',id),{...p,imagen:existe?.imagen||null});
+    });
+    await batch.commit();
+    toast(`✓ ${csvPreviewRows.length} productos importados`);
+    window.cancelarImport();
+    window.switchTab('inventario');
+  };
+  window.cancelarImport = ()=>{document.getElementById('previewImport').style.display='none';document.getElementById('fileInput').value='';csvPreviewRows=[];};
+
+  // ── Ventas ────────────────────────────────────────────────────
+  function renderVentas(){
+    const sel=document.getElementById('selProducto');const val=sel.value;
+    sel.innerHTML='<option value="">— Selecciona —</option>'+
+      inventario.filter(p=>p.stock>0).map(p=>`<option value="${p.id}">${p.modelo} — T${p.talla} (${p.stock} pares)</option>`).join('');
+    if(val)sel.value=val; renderHistorial();
+  }
+  window.autoFillPrecio = ()=>{
+    const id=document.getElementById('selProducto').value;
+    const p=inventario.find(x=>x.id===id);
+    if(p)document.getElementById('inPrecioVenta').value=p.precio; calcularVenta();
+  };
+  window.calcularVenta = ()=>{
+    const id=document.getElementById('selProducto').value;
+    const p=inventario.find(x=>x.id===id);
+    const cant=parseInt(document.getElementById('inCantidad').value)||1;
+    const precioV=parseFloat(document.getElementById('inPrecioVenta').value);
+    const res=document.getElementById('resultVenta');
+    if(!p||isNaN(precioV)||precioV<=0){res.style.display='none';return;}
+    const costoT=p.costo*cant,ingresoT=precioV*cant,utilT=ingresoT-costoT,marg=(utilT/ingresoT*100).toFixed(1);
+    document.getElementById('rCosto').textContent=fmt(costoT);
+    document.getElementById('rIngreso').textContent=fmt(ingresoT);
+    document.getElementById('rUtilidad').textContent=fmt(utilT);
+    document.getElementById('rMargen').textContent=marg+'%';
+    res.style.display='block';
+  };
+  window.registrarVenta = async function(){
+    const id=document.getElementById('selProducto').value;
+    const p=inventario.find(x=>x.id===id);
+    const cant=parseInt(document.getElementById('inCantidad').value)||1;
+    const precioV=parseFloat(document.getElementById('inPrecioVenta').value);
+    if(!p){toast('⚠ Selecciona producto');return;}
+    if(isNaN(precioV)||precioV<=0){toast('⚠ Ingresa precio');return;}
+    if(cant>p.stock){toast(`⚠ Solo hay ${p.stock} pares`);return;}
+    const utilT=(precioV-p.costo)*cant,marg=((precioV-p.costo)/precioV*100).toFixed(1);
+    const vid=uid();
+    const batch=writeBatch(db);
+    batch.set(doc(db,'ventas',vid),{fecha:new Date().toLocaleDateString('es-MX'),modelo:p.modelo,talla:p.talla,cant,costo:p.costo,precio:precioV,utilidad:utilT,margen:marg});
+    batch.set(doc(db,'inventario',p.id),{...p,stock:p.stock-cant,id:undefined});
+    await batch.commit();
+    document.getElementById('inCantidad').value=1;
+    document.getElementById('inPrecioVenta').value='';
+    document.getElementById('selProducto').value='';
+    document.getElementById('resultVenta').style.display='none';
+    toast('✓ Venta registrada');
+  };
+  function renderHistorial(){
+    const div=document.getElementById('historialVentas');
+    if(!ventas.length){div.innerHTML='<div class="empty-state"><span class="ico-big">🧾</span><p>Sin ventas aún.</p></div>';return;}
+    div.innerHTML=`<div style="overflow-x:auto;"><table style="min-width:560px;">
+      <thead><tr><th>Fecha</th><th>Producto</th><th>T.</th><th>Cant.</th><th>Precio</th><th>Utilidad</th><th>Margen</th></tr></thead>
+      <tbody>${[...ventas].sort((a,b)=>b.fecha?.localeCompare(a.fecha||'')||0).map(v=>`
+        <tr><td>${v.fecha}</td><td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${v.modelo}</td>
+        <td>${v.talla}</td><td>${v.cant}</td><td>${fmt(v.precio)}</td>
+        <td style="color:#27652a;font-weight:600;">${fmt(v.utilidad)}</td><td>${badgeMargen(v.margen)}</td></tr>`).join('')}
+      </tbody></table></div>`;
+  }
+
+  // ── Cuadre ─────────────────────────────────────────────────────
+  window.agregarInversor = async function(){
+    const nombre=document.getElementById('invNombre').value.trim();
+    const notas=document.getElementById('invNotas').value.trim();
+    const color=document.getElementById('invColor').value;
+    if(!nombre){toast('⚠ Escribe el nombre');return;}
+    if(inversores.find(x=>x.nombre?.toLowerCase()===nombre.toLowerCase())){toast('⚠ Ya existe');return;}
+    await fbSet('inversores',uid(),{nombre,notas,color});
+    document.getElementById('invNombre').value='';
+    document.getElementById('invNotas').value='';
+    toast('✓ Inversor registrado');
+  };
+  function actualizarSelectInversor(){
+    const sel=document.getElementById('movInversor');const val=sel.value;
+    sel.innerHTML='<option value="">— Selecciona —</option>'+inversores.map(inv=>`<option value="${inv.id}">${inv.nombre}</option>`).join('');
+    if(val)sel.value=val;
+  }
+  window.agregarMovimiento = async function(){
+    const invId=document.getElementById('movInversor').value;
+    const tipo=document.getElementById('movTipo').value;
+    const fecha=document.getElementById('movFecha').value;
+    const desc=document.getElementById('movDesc').value.trim();
+    const monto=parseFloat(document.getElementById('movMonto').value);
+    const retorno=parseFloat(document.getElementById('movRetorno').value)||0;
+    if(!invId){toast('⚠ Selecciona inversor');return;}
+    if(!fecha){toast('⚠ Ingresa la fecha');return;}
+    if(isNaN(monto)||monto<=0){toast('⚠ Ingresa el monto');return;}
+    await fbSet('movimientos',uid(),{inversoresId:invId,tipo,fecha,desc:desc||tipoLabel[tipo],monto,retorno});
+    document.getElementById('movDesc').value='';
+    document.getElementById('movMonto').value='';
+    document.getElementById('movRetorno').value='';
+    toast('✓ Movimiento registrado');
+  };
+  window.eliminarMovimiento = async function(id){
+    if(!confirm('¿Eliminar movimiento?'))return;
+    await fbDel('movimientos',id); toast('Eliminado');
+  };
+  window.eliminarInversor = async function(id){
+    const inv=inversores.find(x=>x.id===id);
+    const tieneMovs=movimientos.some(m=>m.inversoresId===id);
+    if(tieneMovs&&!confirm(`"${inv?.nombre}" tiene movimientos. ¿Eliminar todo?`))return;
+    const batch=writeBatch(db);
+    batch.delete(doc(db,'inversores',id));
+    movimientos.filter(m=>m.inversoresId===id).forEach(m=>batch.delete(doc(db,'movimientos',m.id)));
+    await batch.commit(); toast('Inversor eliminado');
+  };
+  window.toggleInvBody = id=>{
+    const body=document.getElementById('invBody-'+id);
+    const chev=document.getElementById('invChev-'+id);
+    const open=body.classList.toggle('open');
+    chev.classList.toggle('open',open);
+  };
+  function renderCuadre(){
+    actualizarSelectInversor();
+    const totalInvertido=movimientos.filter(m=>m.tipo!=='venta').reduce((s,m)=>s+(m.monto||0),0);
+    const totalVentas=movimientos.filter(m=>m.tipo==='venta').reduce((s,m)=>s+(m.monto||0),0);
+    const totalRetorno=movimientos.reduce((s,m)=>s+(m.retorno||0),0);
+    const saldo=totalVentas-totalInvertido;
+    document.getElementById('metricsCuadre').innerHTML=`
+      <div class="metric"><div class="metric-label">Total invertido</div><div class="metric-value red">${fmt(totalInvertido)}</div></div>
+      <div class="metric"><div class="metric-label">Ventas registradas</div><div class="metric-value green">${fmt(totalVentas)}</div></div>
+      <div class="metric"><div class="metric-label">Total a pagar</div><div class="metric-value blue">${fmt(totalRetorno)}</div></div>
+      <div class="metric"><div class="metric-label">Saldo neto</div><div class="metric-value ${saldo>=0?'green':'red'}">${fmt(saldo)}</div></div>
+      <div class="metric"><div class="metric-label">Inversores</div><div class="metric-value">${inversores.length}</div></div>`;
+    const div=document.getElementById('listaInversores');
+    if(!inversores.length){div.innerHTML=`<div class="empty-state"><span class="ico-big">👥</span><p>Sin inversores registrados.</p></div>`;return;}
+    div.innerHTML=inversores.map(inv=>{
+      const avt=colorAvatar(inv.color);
+      const movInv=movimientos.filter(m=>m.inversoresId===inv.id).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
+      const invertido=movInv.filter(m=>m.tipo!=='venta').reduce((s,m)=>s+(m.monto||0),0);
+      const vendido=movInv.filter(m=>m.tipo==='venta').reduce((s,m)=>s+(m.monto||0),0);
+      const aPagar=movInv.reduce((s,m)=>s+(m.retorno||0),0);
+      const saldoInv=vendido-invertido;
+      const porTipo={};
+      movInv.forEach(m=>{ if(!porTipo[m.tipo])porTipo[m.tipo]=[]; porTipo[m.tipo].push(m); });
+      const seccionesHTML=Object.entries(porTipo).map(([tipo,movs])=>`
+        <div class="inv-section">
+          <div class="inv-section-title">${tipoIco[tipo]} ${tipoLabel[tipo]}</div>
+          ${movs.map(m=>`
+            <div class="inv-movimiento">
+              <div class="desc"><div style="font-weight:500;">${m.desc}</div><div style="font-size:11px;color:#aaa;">${m.fecha}</div></div>
+              <div style="text-align:right;">
+                <div class="monto ${m.tipo==='venta'?'pos':'neg'}">${m.tipo==='venta'?'+':'−'}${fmt(m.monto)}</div>
+                ${m.retorno>0?`<div style="font-size:11px;color:#1a4f8a;">Retorno: ${fmt(m.retorno)}</div>`:''}
+              </div>
+              <button class="btn danger" style="padding:3px 7px;font-size:11px;" onclick="eliminarMovimiento('${m.id}')">🗑</button>
+            </div>`).join('')}
+        </div>`).join('');
+      return `
+      <div class="inv-card">
+        <div class="inv-card-header" onclick="toggleInvBody('${inv.id}')">
+          <div class="inv-avatar" style="background:${avt.bg};color:${avt.fg};">${inv.nombre?.charAt(0).toUpperCase()}</div>
+          <div><div class="inv-name">${inv.nombre}</div><div class="inv-sub">${inv.notas||'Inversor'} · ${movInv.length} movimiento(s)</div></div>
+          <div class="inv-badges">
+            ${invertido>0?`<span class="badge red">−${fmt(invertido)}</span>`:''}
+            ${vendido>0?`<span class="badge green">+${fmt(vendido)}</span>`:''}
+            ${aPagar>0?`<span class="badge blue">Pagar: ${fmt(aPagar)}</span>`:''}
+            ${saldoInv>=0?`<span class="badge green">✓ ${fmt(saldoInv)}</span>`:`<span class="badge red">Debe: ${fmt(Math.abs(saldoInv))}</span>`}
+          </div>
+          <span class="inv-chevron" id="invChev-${inv.id}">▼</span>
+        </div>
+        <div class="inv-body" id="invBody-${inv.id}">
+          ${movInv.length===0?'<div class="empty-state" style="padding:20px;"><p>Sin movimientos.</p></div>':seccionesHTML}
+          <div class="inv-section">
+            <div class="inv-resumen">
+              <div class="inv-resumen-row"><span>Total invertido / gastado</span><span style="color:#c0392b;">${fmt(invertido)}</span></div>
+              <div class="inv-resumen-row"><span>Total de ventas</span><span style="color:#27652a;">${fmt(vendido)}</span></div>
+              <div class="inv-resumen-row"><span>Total a pagarle</span><span style="color:#1a4f8a;">${fmt(aPagar)}</span></div>
+              <div class="inv-resumen-row"><span>Saldo neto</span><span style="color:${saldoInv>=0?'#27652a':'#c0392b'};">${fmt(saldoInv)}</span></div>
+            </div>
+            <div class="btn-row" style="margin-top:10px;">
+              <button class="btn danger" style="padding:6px 12px;font-size:12px;" onclick="eliminarInversor('${inv.id}')">🗑 Eliminar inversor</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // ── Fiados ────────────────────────────────────────────────────
+  window.calcFiadoResto = ()=>{
+    const total=parseFloat(document.getElementById('fiadoTotal').value)||0;
+    const abono=parseFloat(document.getElementById('fiadoAbono').value)||0;
+    const div=document.getElementById('fiadoRestoPreview');
+    if(total>0){
+      document.getElementById('fiadoTotalPrev').textContent=fmt(total);
+      document.getElementById('fiadoAbonoPrev').textContent=fmt(abono);
+      document.getElementById('fiadoRestoPrev').textContent=fmt(Math.max(0,total-abono));
+      div.style.display='block';
+    } else div.style.display='none';
+  };
+  window.agregarFiado = async function(){
+    const nombre=document.getElementById('fiadoNombre').value.trim();
+    const tel=document.getElementById('fiadoTel').value.trim();
+    const fechaVenta=document.getElementById('fiadoFechaVenta').value;
+    const desc=document.getElementById('fiadoDesc').value.trim();
+    const total=parseFloat(document.getElementById('fiadoTotal').value);
+    const abono=parseFloat(document.getElementById('fiadoAbono').value)||0;
+    const fechaLimite=document.getElementById('fiadoFechaLimite').value;
+    if(!nombre){toast('⚠ Ingresa el nombre');return;}
+    if(!desc){toast('⚠ Describe el producto');return;}
+    if(isNaN(total)||total<=0){toast('⚠ Ingresa el monto total');return;}
+    if(abono>total){toast('⚠ El abono supera el total');return;}
+    const pagos=abono>0?[{id:uid(),fecha:fechaVenta,monto:abono,nota:'Abono inicial'}]:[];
+    await fbSet('fiados',uid(),{nombre,tel,fechaVenta,desc,total,fechaLimite,pagos});
+    ['fiadoNombre','fiadoTel','fiadoDesc','fiadoTotal','fiadoAbono','fiadoFechaLimite'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('fiadoFechaVenta').value=new Date().toISOString().split('T')[0];
+    document.getElementById('fiadoRestoPreview').style.display='none';
+    toast('✓ Venta fiada registrada');
+  };
+  function actualizarDatalistClientes(){
+    const nombres=[...new Set(fiados.map(f=>f.nombre))].sort();
+    document.getElementById('fiadoClientesList').innerHTML=nombres.map(n=>`<option value="${n}">`).join('');
+  }
+  window.agregarPago = async function(fiadoId){
+    const montoInput=document.getElementById('pagoMonto-'+fiadoId);
+    const fechaInput=document.getElementById('pagoFecha-'+fiadoId);
+    const notaInput=document.getElementById('pagoNota-'+fiadoId);
+    const monto=parseFloat(montoInput.value);
+    const fecha=fechaInput.value||new Date().toISOString().split('T')[0];
+    const nota=notaInput.value.trim();
+    if(isNaN(monto)||monto<=0){toast('⚠ Ingresa el monto');return;}
+    const f=fiados.find(x=>x.id===fiadoId); if(!f)return;
+    const pagado=(f.pagos||[]).reduce((s,p)=>s+p.monto,0);
+    const pendiente=f.total-pagado;
+    if(monto>pendiente+0.01){toast(`⚠ Supera el saldo (${fmt(pendiente)})`);return;}
+    const nuevosPagos=[...(f.pagos||[]),{id:uid(),fecha,monto,nota:nota||'Pago'}];
+    await fbSet('fiados',fiadoId,{...f,pagos:nuevosPagos,id:undefined});
+    montoInput.value=''; notaInput.value='';
+    const totalPagado=nuevosPagos.reduce((s,p)=>s+p.monto,0);
+    if(Math.abs(totalPagado-f.total)<0.01) toast('🎉 ¡Deuda saldada!');
+    else toast(`✓ Pago de ${fmt(monto)} registrado`);
+  };
+  window.eliminarPago = async function(fiadoId,pagoId){
+    const f=fiados.find(x=>x.id===fiadoId); if(!f)return;
+    if(!confirm('¿Eliminar este pago?'))return;
+    await fbSet('fiados',fiadoId,{...f,pagos:(f.pagos||[]).filter(p=>p.id!==pagoId),id:undefined});
+    toast('Pago eliminado');
+  };
+  window.eliminarFiado = async function(id){
+    const f=fiados.find(x=>x.id===id);
+    if(!confirm(`¿Eliminar fiado de "${f?.nombre}"?`))return;
+    await fbDel('fiados',id); toast('Fiado eliminado');
+  };
+  window.toggleFiadoBody = id=>{
+    const body=document.getElementById('fiadoBody-'+id);
+    const chev=document.getElementById('fiadoChev-'+id);
+    const open=body.classList.toggle('open');
+    chev.classList.toggle('open',open);
+  };
+  function renderFiados(){
+    actualizarDatalistClientes();
+    const buscar=document.getElementById('buscarFiado').value.toLowerCase();
+    const filtro=document.getElementById('filtroFiado').value;
+    const hoy=new Date(); hoy.setHours(0,0,0,0);
+    const lista=fiados.map(f=>{
+      const pagado=(f.pagos||[]).reduce((s,p)=>s+p.monto,0);
+      const pendiente=Math.max(0,(f.total||0)-pagado);
+      const saldado=pendiente<0.01;
+      const vencido=!saldado&&f.fechaLimite&&new Date(f.fechaLimite+'T00:00:00')<hoy;
+      return {...f,pagado,pendiente,saldado,vencido};
+    }).filter(f=>{
+      const mn=f.nombre?.toLowerCase().includes(buscar)||f.desc?.toLowerCase().includes(buscar);
+      const mf=filtro==='todos'||(filtro==='pagado'&&f.saldado)||(filtro==='pendiente'&&!f.saldado&&!f.vencido)||(filtro==='vencido'&&f.vencido);
+      return mn&&mf;
+    }).sort((a,b)=>{
+      if(a.vencido&&!b.vencido)return -1; if(!a.vencido&&b.vencido)return 1;
+      if(!a.saldado&&b.saldado)return -1; if(a.saldado&&!b.saldado)return 1;
+      return (b.fechaVenta||'').localeCompare(a.fechaVenta||'');
+    });
+    const totalDeuda=fiados.reduce((s,f)=>{const p=(f.pagos||[]).reduce((a,x)=>a+x.monto,0);return s+Math.max(0,(f.total||0)-p);},0);
+    const saldados=fiados.filter(f=>{const p=(f.pagos||[]).reduce((a,x)=>a+x.monto,0);return Math.abs((f.total||0)-p)<0.01;}).length;
+    const vencidos=fiados.filter(f=>{const p=(f.pagos||[]).reduce((a,x)=>a+x.monto,0);const pend=(f.total||0)-p>0.01;return pend&&f.fechaLimite&&new Date(f.fechaLimite+'T00:00:00')<hoy;}).length;
+    document.getElementById('metricsFiado').innerHTML=`
+      <div class="metric"><div class="metric-label">Fiados activos</div><div class="metric-value">${fiados.length}</div></div>
+      <div class="metric"><div class="metric-label">Total por cobrar</div><div class="metric-value red">${fmt(totalDeuda)}</div></div>
+      <div class="metric"><div class="metric-label">Pagados completo</div><div class="metric-value green">${saldados}</div></div>
+      <div class="metric"><div class="metric-label">Vencidos</div><div class="metric-value ${vencidos>0?'red':'green'}">${vencidos}</div></div>`;
+    const div=document.getElementById('listaFiados');
+    if(!lista.length){div.innerHTML=`<div class="empty-state"><span class="ico-big">🤝</span><p>No hay ventas fiadas${buscar||filtro!=='todos'?' con ese filtro':' registradas'}.</p></div>`;return;}
+    div.innerHTML=lista.map(f=>{
+      const pct100=Math.min(100,((f.pagado/(f.total||1))*100));
+      const barColor=f.saldado?'#4caf50':f.vencido?'#e53935':'#ffa726';
+      const cardClass=f.saldado?'saldo-ok':f.vencido?'saldo-vencido':'saldo-deuda';
+      const estadoBadge=f.saldado?'<span class="badge green">✓ Pagado</span>':f.vencido?'<span class="badge red">⚠ Vencido</span>':'<span class="badge amber">Pendiente</span>';
+      const limiteTxt=f.fechaLimite?` · Límite: ${new Date(f.fechaLimite+'T00:00:00').toLocaleDateString('es-MX')}`:'';
+      const pagosHTML=(f.pagos||[]).length?(f.pagos||[]).map(p=>`
+        <div class="fiado-pago-row">
+          <span style="color:#aaa;font-size:11px;">${p.fecha}</span>
+          <span style="flex:1;margin:0 8px;">${p.nota||'Pago'}</span>
+          <span class="fiado-pago-monto">${fmt(p.monto)}</span>
+          <button class="btn danger" style="padding:2px 7px;font-size:11px;" onclick="eliminarPago('${f.id}','${p.id}')">✕</button>
+        </div>`).join('')
+      :'<p style="font-size:13px;color:#aaa;padding:6px 0;">Sin pagos aún.</p>';
+      const addPagoHTML=f.saldado?'<p style="font-size:13px;color:#27652a;padding:6px 0;">✓ Deuda saldada al 100%.</p>':`
+        <div class="fiado-add-pago">
+          <input type="number" id="pagoMonto-${f.id}" placeholder="Monto del pago ($)" step="0.01" min="0" />
+          <input type="date" id="pagoFecha-${f.id}" value="${new Date().toISOString().split('T')[0]}" style="width:140px;" />
+          <input type="text" id="pagoNota-${f.id}" placeholder="Nota (opcional)" style="width:130px;" />
+          <button class="btn success" style="padding:7px 12px;font-size:13px;" onclick="agregarPago('${f.id}')">+ Registrar pago</button>
+        </div>`;
+      return `
+      <div class="fiado-card ${cardClass}">
+        <div class="fiado-header" onclick="toggleFiadoBody('${f.id}')">
+          <div class="fiado-avatar">${f.nombre?.charAt(0).toUpperCase()}</div>
+          <div>
+            <div class="fiado-name">${f.nombre}${f.tel?` <span style="font-size:12px;color:#888;font-weight:400;">· ${f.tel}</span>`:''}</div>
+            <div class="fiado-sub">${f.desc}${limiteTxt}</div>
+          </div>
+          <div class="fiado-badges">${estadoBadge}<span class="badge ${f.saldado?'green':f.vencido?'red':'amber'}">${fmt(f.pendiente)} pendiente</span></div>
+          <span class="fiado-chevron" id="fiadoChev-${f.id}">▼</span>
+        </div>
+        <div class="fiado-body" id="fiadoBody-${f.id}">
+          <div class="fiado-section">
+            <div class="fiado-progress-bar"><div class="fiado-progress-fill" style="width:${pct100}%;background:${barColor};"></div></div>
+            <div class="fiado-progress-info"><span>${fmt(f.pagado)} pagado</span><span>${pct100.toFixed(0)}%</span><span>${fmt(f.total)} total</span></div>
+            <div class="fiado-resumen" style="margin-top:10px;">
+              <div class="fiado-resumen-row"><span>Fecha venta</span><span>${new Date(f.fechaVenta+'T00:00:00').toLocaleDateString('es-MX')}</span></div>
+              <div class="fiado-resumen-row"><span>Total</span><span>${fmt(f.total)}</span></div>
+              <div class="fiado-resumen-row"><span>Pagado</span><span style="color:#27652a;">${fmt(f.pagado)}</span></div>
+              <div class="fiado-resumen-row"><span>Pendiente</span><span style="color:${f.saldado?'#27652a':'#c0392b'};font-weight:700;">${fmt(f.pendiente)}</span></div>
+            </div>
+          </div>
+          <div class="fiado-section">
+            <div class="fiado-section-title">💳 Pagos (${(f.pagos||[]).length})</div>
+            <div class="fiado-pagos">${pagosHTML}</div>
+            ${addPagoHTML}
+          </div>
+          <div class="fiado-section">
+            <button class="btn danger" style="padding:6px 12px;font-size:12px;" onclick="eliminarFiado('${f.id}')">🗑 Eliminar fiado</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // ── Resumen ────────────────────────────────────────────────────
+  function renderResumen(){
+    const utilidadTotal=ventas.reduce((s,v)=>s+(v.utilidad||0),0);
+    const ingresoTotal=ventas.reduce((s,v)=>s+(v.precio||0)*(v.cant||0),0);
+    const margenProm=ingresoTotal>0?(utilidadTotal/ingresoTotal*100).toFixed(1):'0.0';
+    document.getElementById('metricsResumen').innerHTML=`
+      <div class="metric"><div class="metric-label">Productos</div><div class="metric-value">${inventario.length}</div></div>
+      <div class="metric"><div class="metric-label">Pares en stock</div><div class="metric-value">${inventario.reduce((s,p)=>s+(p.stock||0),0)}</div></div>
+      <div class="metric"><div class="metric-label">Ventas</div><div class="metric-value">${ventas.length}</div></div>
+      <div class="metric"><div class="metric-label">Utilidad total</div><div class="metric-value green">${fmt(utilidadTotal)}</div></div>
+      <div class="metric"><div class="metric-label">Margen promedio</div><div class="metric-value amber">${margenProm}%</div></div>`;
+    const agrupado={};
+    ventas.forEach(v=>{const k=`${v.modelo} T${v.talla}`;if(!agrupado[k])agrupado[k]={utilidad:0,ventas:0};agrupado[k].utilidad+=(v.utilidad||0);agrupado[k].ventas+=(v.cant||0);});
+    const ranking=Object.entries(agrupado).sort((a,b)=>b[1].utilidad-a[1].utilidad);
+    document.getElementById('rankingProductos').innerHTML=ranking.length
+      ?`<table><thead><tr><th>#</th><th>Producto</th><th>Pares</th><th>Utilidad</th></tr></thead>
+        <tbody>${ranking.map(([k,v],i)=>`<tr><td>${i+1}</td><td>${k}</td><td>${v.ventas}</td><td style="color:#27652a;font-weight:600;">${fmt(v.utilidad)}</td></tr>`).join('')}</tbody></table>`
+      :'<div class="empty-state"><p>Sin ventas aún.</p></div>';
+    const bajo=inventario.filter(p=>(p.stock||0)<3).sort((a,b)=>(a.stock||0)-(b.stock||0));
+    document.getElementById('stockBajo').innerHTML=bajo.length
+      ?`<table><thead><tr><th>Modelo</th><th>Talla</th><th>Stock</th><th>Precio</th></tr></thead>
+        <tbody>${bajo.map(p=>`<tr><td>${p.modelo}</td><td>${p.talla}</td><td><span class="badge ${(p.stock||0)===0?'red':'amber'}">${p.stock||0} pares</span></td><td>${fmt(p.precio)}</td></tr>`).join('')}</tbody></table>`
+      :'<p style="font-size:14px;color:#27652a;padding:8px 0;">✓ Todo el stock está bien.</p>';
+  }
+
+  // ── Init fechas ────────────────────────────────────────────────
+  const hoy=new Date().toISOString().split('T')[0];
+  document.getElementById('movFecha').value=hoy;
+  document.getElementById('fiadoFechaVenta').value=hoy;
+  renderInventario();
+}
+</script>
+</body>
+</html>
